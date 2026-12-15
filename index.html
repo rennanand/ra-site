@@ -506,7 +506,7 @@
   document.querySelectorAll('[data-close-login]').forEach(b=>b.addEventListener('click',closeLogin));
   document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',goHome));
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeMenu(); closeView(); closeLogin(); closeSplashManager(); } });
-  document.getElementById('bag').addEventListener('click',()=>{});
+  document.getElementById('bag').addEventListener('click',()=>{ window.open('https://www.orbitstudiocrm.com/#pricing','_blank','noopener'); });
 
   /* ===== LOGIN ===== */
   document.getElementById('loginForm').addEventListener('submit', async e=>{
