@@ -138,6 +138,20 @@
   }
   .view-btns a:hover{ background:#fff; color:#000; }
 
+  /* ---------- STARTUP / HYPERSPACE INTRO ---------- */
+  #intro{ position:fixed; inset:0; z-index:400; background:#000; display:flex; align-items:center; justify-content:center; overflow:hidden; transition:opacity .5s ease; }
+  #intro.done{ opacity:0; pointer-events:none; }
+  #warp{ position:absolute; inset:0; display:block; }
+  .intro-logo{
+    position:relative; z-index:2; height:118px; will-change:transform,opacity;
+    filter:drop-shadow(0 0 22px rgba(255,255,255,.28));
+    opacity:0; transform:scale(.82);
+    transition:opacity .9s cubic-bezier(.16,1,.3,1), transform .9s cubic-bezier(.16,1,.3,1);
+    -webkit-user-select:none; user-select:none; pointer-events:none;
+  }
+  #intro.in .intro-logo{ opacity:1; transform:scale(1); }
+  @media (max-width:600px){ .intro-logo{ height:90px; } }
+
   /* login */
   #loginBody{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:30px; }
   #loginBody img{ height:70px; margin-bottom:14px; }
@@ -186,6 +200,12 @@
 </style>
 </head>
 <body>
+
+<!-- STARTUP / HYPERSPACE INTRO -->
+<div id="intro">
+  <canvas id="warp"></canvas>
+  <img class="intro-logo" alt="RA" />
+</div>
 
 <header>
   <button class="navlabel bag" id="bag">Bag</button>
@@ -639,6 +659,83 @@
     }
   }
   boot();
+})();
+</script>
+<script>
+/* Startup hyperspace intro — RA logo holds, stars warp, punch into the gallery */
+(function(){
+  const intro=document.getElementById('intro');
+  if(!intro) return;
+  const canvas=document.getElementById('warp');
+  const logo=intro.querySelector('.intro-logo');
+  const srcEl=document.getElementById('logoTop');
+  if(srcEl && srcEl.src) logo.src=srcEl.src;
+
+  let done=false;
+  function finish(){
+    if(done) return; done=true;
+    intro.classList.add('done');
+    setTimeout(()=>{ intro.style.display='none'; }, 600);
+  }
+  intro.addEventListener('click', finish);   // tap to skip
+  setTimeout(finish, 6000);                   // safety
+
+  // fade the logo in on next frame
+  requestAnimationFrame(()=>requestAnimationFrame(()=>intro.classList.add('in')));
+
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){ setTimeout(finish, 1300); return; }
+
+  const ctx=canvas.getContext('2d');
+  let w,h,cx,cy,dpr,f;
+  function resize(){
+    dpr=Math.min(window.devicePixelRatio||1, 2);
+    w=canvas.width=Math.floor(innerWidth*dpr);
+    h=canvas.height=Math.floor(innerHeight*dpr);
+    canvas.style.width=innerWidth+'px'; canvas.style.height=innerHeight+'px';
+    cx=w/2; cy=h/2; f=Math.max(w,h)*0.9;
+  }
+  resize(); addEventListener('resize', resize);
+
+  const N=360, stars=[];
+  function reset(s, spread){ s.x=(Math.random()*2-1)*cx; s.y=(Math.random()*2-1)*cy; s.z=spread?(Math.random()*f+1):f; s.pz=s.z; return s; }
+  for(let i=0;i<N;i++) stars.push(reset({},true));
+
+  const DUR=2600, WARP=1000;
+  const start=performance.now();
+  let raf, outTriggered=false;
+
+  function speed(t){
+    if(t<WARP) return 2.2*dpr;
+    const p=Math.min(1,(t-WARP)/(DUR-WARP));
+    return (2.2 + Math.pow(p,2.4)*150)*dpr;
+  }
+  function frame(now){
+    const t=now-start, sp=speed(t);
+    ctx.fillStyle='rgba(0,0,0,'+(t<WARP?0.45:0.28)+')';
+    ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#fff'; ctx.lineCap='round';
+    for(const s of stars){
+      s.pz=s.z; s.z-=sp;
+      if(s.z<1){ reset(s,false); continue; }
+      const sx=cx+(s.x/s.z)*f, sy=cy+(s.y/s.z)*f;
+      const px=cx+(s.x/s.pz)*f, py=cy+(s.y/s.pz)*f;
+      if(sx<-50||sx>w+50||sy<-50||sy>h+50) continue;
+      const k=1-s.z/f;
+      ctx.globalAlpha=Math.min(1,k*1.5);
+      ctx.lineWidth=Math.max(dpr*0.6, k*2.6*dpr);
+      ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(sx,sy); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    if(!outTriggered && t>DUR-680){            // logo punches forward
+      outTriggered=true;
+      logo.style.transition='transform .62s cubic-bezier(.6,0,.9,.3), opacity .62s ease-in';
+      logo.style.transform='scale(3.4)'; logo.style.opacity='0';
+    }
+    if(t>=DUR){ ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h); finish(); return; }  // white flash → reveal
+    raf=requestAnimationFrame(frame);
+  }
+  raf=requestAnimationFrame(frame);
 })();
 </script>
 </body>
